@@ -13,6 +13,8 @@ using EShop.Api.Orders;
 using EShop.Api.Returns;
 using EShop.Api.Payments;
 using EShop.Api.RateLimiting;
+using EShop.Api.Https;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -35,9 +37,14 @@ builder.Services.ConfigureOptions<ConfigureJwtBearerOptions>();
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.AdminOnly, policy => policy.RequireRole(Roles.Admin));
 builder.Services.AddAuthRateLimiting();
+builder.Services.AddHttpsSupport();
 
 var app = builder.Build();
 
+if (app.Services.GetRequiredService<IOptions<HttpsOptions>>().Value.TrustForwardedHeaders)
+{
+    app.UseForwardedHeaders();
+}
 app.UseStatusCodePages();
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
@@ -60,6 +67,7 @@ if (app.Environment.IsDevelopment())
 }
 else
 {
+    app.UseHsts();
     app.UseHttpsRedirection();
 }
 
