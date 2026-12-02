@@ -32,7 +32,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await _db.StartAsync();
 
         Environment.SetEnvironmentVariable("ConnectionStrings__Default", _db.GetConnectionString());
-        Environment.SetEnvironmentVariable("Identity__Jwt__SigningKey", "test-signing-key-with-at-least-32-characters!");
+        Environment.SetEnvironmentVariable("Identity__Jwt__SigningKey", "test-signing-key-with-at-least-43-characters!");
         Environment.SetEnvironmentVariable("Email__Host", "localhost");
         Environment.SetEnvironmentVariable("Email__Port", "1025");
         Environment.SetEnvironmentVariable("Email__Security", "None");
