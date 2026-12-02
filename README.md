@@ -65,8 +65,8 @@ dotnet ef database update \
   --project src/EShop.Infrastructure \
   --startup-project src/EShop.Api
 
-# 5. Set a JWT signing key in user-secrets (at least 32 characters;
-#    the app does not start without it)
+# 5. Set a JWT signing key in user-secrets (at least 43 characters, which is
+#    256 bits in base64; the app does not start without it)
 dotnet user-secrets set "Identity:Jwt:SigningKey" "$(openssl rand -base64 48)" --project src/EShop.Api
 
 # 5b. Store your Stripe test keys in user-secrets (the Stripe settings are
@@ -256,6 +256,21 @@ Settings (section `Stripe`): `SecretKey`, `WebhookSecret`, `SuccessUrlTemplate`,
 - Returns of pay-on-receipt orders stay a manual status change, because the money can be cash, card or something else.
 
 Known limitations: a failed automatic refund of a late payment is not retried (refund it in the Stripe Dashboard), and refunds made by hand in the Dashboard are not detected.
+
+## Running behind a reverse proxy
+
+In production, put the API behind a reverse proxy that terminates TLS and forwards plain HTTP to the API over a private network. The proxy reports the original client address and scheme in the `X-Forwarded-For` and `X-Forwarded-Proto` headers. By default the API ignores these headers, because any client could send fake ones and avoid the rate limit. To use them, list the proxies you trust:
+
+| Setting | Environment variable | Default | Meaning |
+|---|---|---|---|
+| `Https:TrustForwardedHeaders` | `Https__TrustForwardedHeaders` | `false` | Use the forwarded headers |
+| `Https:KnownProxies` | `Https__KnownProxies__0`, `__1`, ... | none | IP addresses of trusted proxies |
+| `Https:KnownNetworks` | `Https__KnownNetworks__0`, `__1`, ... | none | Trusted networks in CIDR notation, for example `172.18.0.0/16` |
+| `Https:HstsMaxAgeDays` | `Https__HstsMaxAgeDays` | `365` | How long browsers must use HTTPS only (1 to 730) |
+
+The API does not start if `TrustForwardedHeaders` is `true` without at least one known proxy or network, or if an address is invalid. Only requests that come from a listed proxy are allowed to set the client address, so the per-client rate limit keeps working.
+
+Outside Development the API sends the `Strict-Transport-Security` header (without `includeSubDomains` and `preload`). Make sure HTTPS works on your domain before you deploy, because browsers remember the header for the configured time.
 
 ## Status
 
