@@ -65,8 +65,8 @@ dotnet ef database update \
   --project src/EShop.Infrastructure \
   --startup-project src/EShop.Api
 
-# 5. Set a JWT signing key in user-secrets (at least 32 characters;
-#    the app does not start without it)
+# 5. Set a JWT signing key in user-secrets (at least 43 characters, which is
+#    256 bits in base64; the app does not start without it)
 dotnet user-secrets set "Identity:Jwt:SigningKey" "$(openssl rand -base64 48)" --project src/EShop.Api
 
 # 5b. Store your Stripe test keys in user-secrets (the Stripe settings are

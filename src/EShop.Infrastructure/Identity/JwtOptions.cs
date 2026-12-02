@@ -13,8 +13,9 @@ public sealed class JwtOptions
     public string Audience { get; set; } = "eshop-api";
 
     // No default on purpose: the key is a secret and must come from user-secrets or an environment variable.
-    // HS256 needs at least 256 bits, so 32 characters is the minimum.
-    [Required, MinLength(32)]
+    // 43 characters is the length of 32 random bytes in base64 without padding, the 256 bits that HS256 needs.
+    // Generate a key with: openssl rand -base64 48
+    [Required, MinLength(43)]
     public string SigningKey { get; set; } = string.Empty;
 
     [Range(1, 1440)]
