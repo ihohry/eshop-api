@@ -22,5 +22,38 @@ services:
       - "127.0.0.1:1025:1025"   # SMTP
       - "127.0.0.1:8025:8025"   # web UI
 
+  api:
+    build: .
+    image: eshop-api:local
+    container_name: eshop-api
+    profiles: ["app"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=eshop;Username=eshop;Password=${POSTGRES_PASSWORD}"
+      Identity__Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env (see .env.example)}
+      Email__Host: mailpit
+      Email__Port: 1025
+      Email__Security: None
+      Email__FromAddress: no-reply@eshop.local
+      Email__Confirmation__UrlTemplate: "http://localhost:8080/confirm-email?userId={userId}&token={token}"
+      Email__PasswordReset__UrlTemplate: "http://localhost:8080/reset-password?userId={userId}&token={token}"
+      Stripe__SecretKey: ${STRIPE_SECRET_KEY:?Set STRIPE_SECRET_KEY in .env (see .env.example)}
+      Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:?Set STRIPE_WEBHOOK_SECRET in .env (see .env.example)}
+      Stripe__SuccessUrlTemplate: "http://localhost:8080/orders/{orderId}/success"
+      Stripe__CancelUrlTemplate: "http://localhost:8080/orders/{orderId}/cancel"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - eshop-api-images:/data/images
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+
 volumes:
   eshop-db-data:
+  eshop-api-images:

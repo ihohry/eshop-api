@@ -117,6 +117,29 @@ Development mail inbox (Mailpit): <http://localhost:8025>
 
 The email settings for Development (Mailpit, sender address, link templates) are in `appsettings.Development.json`. In production there is no such file: all required values come from environment variables, where a double underscore replaces the colon (for example `Identity__Jwt__SigningKey`, `Email__Host`, `Email__Password`, `Stripe__SecretKey`, `Stripe__WebhookSecret`).
 
+## Run the API in a container
+
+The API can also run as a container next to PostgreSQL and Mailpit. The container uses the `Production` environment, so this is a check of the delivery setup. For daily development, `dotnet run` is faster.
+
+1. In `.env`, set `POSTGRES_PASSWORD`, `JWT_SIGNING_KEY` (generate it with `openssl rand -base64 48`), `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. `.env.example` lists all variables. Docker Compose stops with a message when a required value is missing.
+2. Start the stack:
+
+   ```bash
+   docker compose --profile app up -d --build
+   ```
+
+3. Check it:
+
+   ```bash
+   curl -i http://localhost:8080/health
+   ```
+
+Notes:
+- The plain `docker compose up -d` starts only PostgreSQL and Mailpit. The `api` service is in the `app` profile.
+- The container does not apply database migrations. Run the `dotnet ef database update` step from "Run locally" against the database on port 5433.
+- Uploaded product images are stored in the Docker volume `eshop-api-images`.
+- The links in confirmation and password reset emails point to `http://localhost:8080`. They are placeholders until there is a frontend.
+
 ### API documentation
 
 In Development, the interactive API documentation is available at <http://localhost:5097/scalar>.
