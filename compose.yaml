@@ -43,6 +43,8 @@ services:
       Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:?Set STRIPE_WEBHOOK_SECRET in .env (see .env.example)}
       Stripe__SuccessUrlTemplate: "http://localhost:8080/orders/{orderId}/success"
       Stripe__CancelUrlTemplate: "http://localhost:8080/orders/{orderId}/cancel"
+      Https__TrustForwardedHeaders: "true"
+      Https__KnownNetworks__0: "172.28.0.0/16"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
@@ -54,6 +56,31 @@ services:
       retries: 5
       start_period: 15s
 
+  caddy:
+    image: caddy:2.11
+    container_name: eshop-caddy
+    profiles: ["app"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
 volumes:
   eshop-db-data:
   eshop-api-images:
+  caddy-data:
+  caddy-config:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
