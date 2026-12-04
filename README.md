@@ -119,10 +119,10 @@ The email settings for Development (Mailpit, sender address, link templates) are
 
 ## Run the API in a container
 
-The API can also run as a container next to PostgreSQL and Mailpit. The container uses the `Production` environment, so this is a check of the delivery setup. For daily development, `dotnet run` is faster.
+The API can also run as a container next to PostgreSQL, Mailpit and a Caddy reverse proxy. The container uses the `Production` environment, so this is a check of the delivery setup. For daily development, `dotnet run` is faster.
 
 1. In `.env`, set `POSTGRES_PASSWORD`, `JWT_SIGNING_KEY` (generate it with `openssl rand -base64 48`), `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. `.env.example` lists all variables. Docker Compose stops with a message when a required value is missing.
-2. Start the stack:
+2. Start the stack (ports 80 and 443 on your machine must be free):
 
    ```bash
    docker compose --profile app up -d --build
@@ -131,13 +131,19 @@ The API can also run as a container next to PostgreSQL and Mailpit. The containe
 3. Check it:
 
    ```bash
-   curl -i http://localhost:8080/health
+   curl -k -i https://localhost/api/health
    ```
 
+   The `-k` option is needed because, for `localhost`, Caddy uses its own local certificate, which `curl` does not trust.
+
 Notes:
-- The plain `docker compose up -d` starts only PostgreSQL and Mailpit. The `api` service is in the `app` profile.
+- The plain `docker compose up -d` starts only PostgreSQL and Mailpit. The `api` and `caddy` services are in the `app` profile.
+- The layout is same-origin: the API is served at `/api` and a frontend is planned for `/`. Caddy removes the `/api` prefix before it forwards a request, so the API itself keeps its normal paths (`/health`, `/auth/login`, ...). Until there is a frontend, all other paths return `404`.
+- Caddy redirects HTTP to HTTPS. For a real domain, set `SITE_ADDRESS` in `.env` to the domain name: Caddy then gets and renews a certificate by itself (the domain must point to the server, and ports 80 and 443 must be reachable from the internet).
+- The API is also published on `127.0.0.1:8080`, so you can call it directly from your machine without the proxy.
+- The compose network has a fixed address range (`172.28.0.0/16`). The API accepts the client address from the `X-Forwarded-For` header only from requests that come from this range (that is, from Caddy), so other clients cannot fake it (see "Running behind a reverse proxy").
 - The container does not apply database migrations. Run the `dotnet ef database update` step from "Run locally" against the database on port 5433.
-- Uploaded product images are stored in the Docker volume `eshop-api-images`.
+- Uploaded product images are stored in the Docker volume `eshop-api-images`. Caddy keeps its certificates in the volume `caddy-data`.
 - The links in confirmation and password reset emails point to `http://localhost:8080`. They are placeholders until there is a frontend.
 
 ### API documentation
@@ -187,6 +193,8 @@ Admin endpoints (role `Admin`):
 | `POST/PUT/DELETE /admin/products` | Manage products (delete deactivates the product) |
 | `PUT /admin/products/{id}/stock` | Set the stock quantity |
 | `POST/DELETE /admin/products/{id}/images` | Upload and delete product images |
+
+Image URLs in product responses are paths relative to the API, for example `/images/{fileName}`. A client that reaches the API under a prefix (for example `/api` behind the reverse proxy) must add that prefix itself.
 
 In Development, an empty catalog is filled with sample data on startup.
 
@@ -294,6 +302,8 @@ In production, put the API behind a reverse proxy that terminates TLS and forwar
 The API does not start if `TrustForwardedHeaders` is `true` without at least one known proxy or network, or if an address is invalid. Only requests that come from a listed proxy are allowed to set the client address, so the per-client rate limit keeps working.
 
 Outside Development the API sends the `Strict-Transport-Security` header (without `includeSubDomains` and `preload`). Make sure HTTPS works on your domain before you deploy, because browsers remember the header for the configured time.
+
+The Docker Compose setup with Caddy (see "Run the API in a container") is a working example. Behind a proxy that serves the API under `/api`, the Stripe webhook address is `https://<your domain>/api/webhooks/stripe`. The proxy removes `/api`, so the endpoint stays `/webhooks/stripe`.
 
 ## Status
 
