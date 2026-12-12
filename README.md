@@ -174,6 +174,8 @@ The integration tests start a real PostgreSQL 17 with Testcontainers, so Docker 
 
 Emails (confirmation and password reset) are handed to a background dispatcher, so these endpoints do not wait for the mail server. Known limitation: the dispatcher keeps waiting emails in memory, so they are lost if the application crashes, and a failed email is not retried. A user can request a new email with `POST /auth/resend-confirmation` or `POST /auth/forgot-password`.
 
+Confirmation and password reset links are protected with ASP.NET Core Data Protection keys. The keys are stored in the database (table `DataProtectionKeys`), so a link stays valid after a restart or after the container is recreated, and all instances share the same keys. The application name is fixed to `EShop.Api`, so `dotnet run`, the container and the tests use the same keys. Known limitation: the keys are stored unencrypted. They protect only links that are valid for 24 hours, but the database and its backups should still be treated as sensitive.
+
 ## Catalog
 
 Public endpoints:
