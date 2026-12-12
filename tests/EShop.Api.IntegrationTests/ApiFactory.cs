@@ -62,7 +62,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             TablesToIgnore =
             [
                 new Table("public", "__EFMigrationsHistory"),
-                new Table("public", "AspNetRoles")
+                new Table("public", "AspNetRoles"),
+                new Table("public", "DataProtectionKeys")
             ]
         });
     }
