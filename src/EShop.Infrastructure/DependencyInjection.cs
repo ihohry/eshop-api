@@ -12,6 +12,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.AspNetCore.DataProtection;
 using EShop.Infrastructure.Email;
 using EShop.Domain.Carts;
 using EShop.Infrastructure.Carts;
@@ -108,6 +109,10 @@ public static class DependencyInjection
             .BindConfiguration(PasswordResetOptions.SectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
+
+        services.AddDataProtection()
+            .SetApplicationName("EShop.Api")
+            .PersistKeysToDbContext<AppDbContext>();
 
         services
             .AddIdentityCore<ApplicationUser>(options =>
