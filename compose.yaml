@@ -22,6 +22,20 @@ services:
       - "127.0.0.1:1025:1025"   # SMTP
       - "127.0.0.1:8025:8025"   # web UI
 
+  migrate:
+    build:
+      context: .
+      target: migrate
+    image: eshop-migrate:local
+    container_name: eshop-migrate
+    profiles: ["app"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=eshop;Username=eshop;Password=${POSTGRES_PASSWORD}"
+
   api:
     build: .
     image: eshop-api:local
@@ -30,6 +44,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       ConnectionStrings__Default: "Host=db;Port=5432;Database=eshop;Username=eshop;Password=${POSTGRES_PASSWORD}"
       Identity__Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env (see .env.example)}
