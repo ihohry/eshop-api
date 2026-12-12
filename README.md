@@ -137,12 +137,13 @@ The API can also run as a container next to PostgreSQL, Mailpit and a Caddy reve
    The `-k` option is needed because, for `localhost`, Caddy uses its own local certificate, which `curl` does not trust.
 
 Notes:
-- The plain `docker compose up -d` starts only PostgreSQL and Mailpit. The `api` and `caddy` services are in the `app` profile.
+- The plain `docker compose up -d` starts only PostgreSQL and Mailpit. The `migrate`, `api` and `caddy` services are in the `app` profile.
 - The layout is same-origin: the API is served at `/api` and a frontend is planned for `/`. Caddy removes the `/api` prefix before it forwards a request, so the API itself keeps its normal paths (`/health`, `/auth/login`, ...). Until there is a frontend, all other paths return `404`.
 - Caddy redirects HTTP to HTTPS. For a real domain, set `SITE_ADDRESS` in `.env` to the domain name: Caddy then gets and renews a certificate by itself (the domain must point to the server, and ports 80 and 443 must be reachable from the internet).
 - The API is also published on `127.0.0.1:8080`, so you can call it directly from your machine without the proxy.
 - The compose network has a fixed address range (`172.28.0.0/16`). The API accepts the client address from the `X-Forwarded-For` header only from requests that come from this range (that is, from Caddy), so other clients cannot fake it (see "Running behind a reverse proxy").
-- The container does not apply database migrations. Run the `dotnet ef database update` step from "Run locally" against the database on port 5433.
+- Database migrations are applied automatically. The `migrate` service runs an EF Core migration bundle (built in the `Dockerfile`) once and exits. The `api` service starts only after `migrate` has finished successfully, so the schema is ready before any API instance runs. If a migration fails, the API does not start; check the reason with `docker compose logs migrate`. A second `up` is safe: the bundle skips migrations that are already applied, so when nothing is pending it changes nothing and ends with `Done.`
+- The migration bundle is built for `linux-x64`. On an ARM machine, change `-r linux-x64` in the `Dockerfile` to `-r linux-arm64`.
 - Uploaded product images are stored in the Docker volume `eshop-api-images`. Caddy keeps its certificates in the volume `caddy-data`.
 - The links in confirmation and password reset emails point to `http://localhost:8080`. They are placeholders until there is a frontend.
 
