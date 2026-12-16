@@ -4,6 +4,15 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      microsoft-and-system:
+        patterns:
+          - "Microsoft.*"
+          - "System.*"
+          - "dotnet-ef"
+        update-types:
+          - minor
+          - patch
   - package-ecosystem: github-actions
     directory: /
     schedule:
