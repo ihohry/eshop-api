@@ -36,3 +36,9 @@ jobs:
       - name: Test
         if: ${{ hashFiles('tests/**/*.csproj') != '' }}
         run: dotnet test --no-build --configuration Release
+
+      - name: Build migration image
+        run: docker build --pull --target migrate --tag eshop-migrate:ci .
+
+      - name: Build API image
+        run: docker build --pull --target runtime --tag eshop-api:ci .

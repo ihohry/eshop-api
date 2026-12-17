@@ -144,6 +144,7 @@ Notes:
 - The compose network has a fixed address range (`172.28.0.0/16`). The API accepts the client address from the `X-Forwarded-For` header only from requests that come from this range (that is, from Caddy), so other clients cannot fake it (see "Running behind a reverse proxy").
 - Database migrations are applied automatically. The `migrate` service runs an EF Core migration bundle (built in the `Dockerfile`) once and exits. The `api` service starts only after `migrate` has finished successfully, so the schema is ready before any API instance runs. If a migration fails, the API does not start; check the reason with `docker compose logs migrate`. A second `up` is safe: the bundle skips migrations that are already applied, so when nothing is pending it changes nothing and ends with `Done.`
 - The migration bundle is built for `linux-x64`. On an ARM machine, change `-r linux-x64` in the `Dockerfile` to `-r linux-arm64`.
+- CI builds the `migrate` and API images on every pull request, on every push to `main` and once a week, without publishing them. This finds a broken `Dockerfile` before it is merged. It does not update images on your machine; to rebuild them on the newest base images, run `docker compose --profile app build --pull` and then `docker compose --profile app up -d`.
 - Uploaded product images are stored in the Docker volume `eshop-api-images`. Caddy keeps its certificates in the volume `caddy-data`.
 - The links in confirmation and password reset emails point to `http://localhost:8080`. They are placeholders until there is a frontend.
 
