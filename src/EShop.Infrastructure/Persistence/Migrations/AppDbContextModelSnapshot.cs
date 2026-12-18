@@ -215,6 +215,9 @@ namespace EShop.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset>("FamilyCreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("FamilyId")
                         .HasColumnType("uuid");
 

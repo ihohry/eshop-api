@@ -14,7 +14,7 @@ internal sealed class RefreshTokenService(
 {
     public async Task<string> IssueAsync(Guid userId, CancellationToken ct)
     {
-        var (raw, entity) = Create(userId, Guid.NewGuid());
+        var (raw, entity) = Create(userId, Guid.NewGuid(), time.GetUtcNow());
         db.RefreshTokens.Add(entity);
         await db.SaveChangesAsync(ct);
         return raw;
@@ -37,9 +37,9 @@ internal sealed class RefreshTokenService(
             return null;
         }
 
-        if (current.ExpiresAt <= now) return null;
+        if (current.ExpiresAt <= now || MaxExpiry(current.FamilyCreatedAt) <= now) return null;
 
-        var (raw, next) = Create(current.UserId, current.FamilyId);
+        var (raw, next) = Create(current.UserId, current.FamilyId, current.FamilyCreatedAt);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var updated = await db.RefreshTokens
@@ -82,20 +82,26 @@ internal sealed class RefreshTokenService(
             .Where(t => t.FamilyId == familyId && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
 
-    private (string Raw, RefreshToken Entity) Create(Guid userId, Guid familyId)
+    private (string Raw, RefreshToken Entity) Create(Guid userId, Guid familyId, DateTimeOffset familyCreatedAt)
     {
         var raw = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var now = time.GetUtcNow();
+        var idleExpiry = now.AddDays(options.Value.RefreshTokenDays);
+        var maxExpiry = MaxExpiry(familyCreatedAt);
         return (raw, new RefreshToken
         {
             Id = Guid.NewGuid(),
             UserId = userId,
             FamilyId = familyId,
+            FamilyCreatedAt = familyCreatedAt,
             TokenHash = Hash(raw),
             CreatedAt = now,
-            ExpiresAt = now.AddDays(options.Value.RefreshTokenDays),
+            ExpiresAt = idleExpiry < maxExpiry ? idleExpiry : maxExpiry,
         });
     }
+
+    private DateTimeOffset MaxExpiry(DateTimeOffset familyCreatedAt) =>
+        familyCreatedAt.AddDays(options.Value.RefreshTokenMaxDays);
 
     private static string Hash(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));

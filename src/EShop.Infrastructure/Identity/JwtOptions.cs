@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace EShop.Infrastructure.Identity;
 
-public sealed class JwtOptions
+public sealed class JwtOptions : IValidatableObject
 {
     public const string SectionName = "Identity:Jwt";
 
@@ -23,4 +23,17 @@ public sealed class JwtOptions
 
     [Range(1, 90)]
     public int RefreshTokenDays { get; set; } = 7;
+
+    [Range(1, 365)]
+    public int RefreshTokenMaxDays { get; set; } = 30;
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (RefreshTokenMaxDays < RefreshTokenDays)
+        {
+            yield return new ValidationResult(
+                $"{nameof(RefreshTokenMaxDays)} must not be smaller than {nameof(RefreshTokenDays)}.",
+                [nameof(RefreshTokenMaxDays)]);
+        }
+    }
 }
