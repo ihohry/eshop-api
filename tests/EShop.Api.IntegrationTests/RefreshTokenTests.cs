@@ -1,12 +1,13 @@
+using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using EShop.Api.Auth;
+using EShop.Infrastructure.Identity;
 using EShop.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 
 namespace EShop.Api.IntegrationTests;
 
@@ -34,6 +35,21 @@ public sealed class RefreshTokenTests(ApiFactory factory)
     {
         using var response = await RefreshAsync(client, token);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    private static string HashOf(string token) =>
+    Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+
+    private async Task SetFamilyAgeAsync(string token, int days)
+    {
+        var hash = HashOf(token);
+        var startedAt = factory.Time.GetUtcNow().AddDays(-days);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var changed = await db.RefreshTokens
+            .Where(t => t.TokenHash == hash)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.FamilyCreatedAt, startedAt), Ct);
+        Assert.Equal(1, changed);
     }
 
     [Fact]
@@ -176,5 +192,46 @@ public sealed class RefreshTokenTests(ApiFactory factory)
 
         using var client = factory.CreateClient();
         await AssertRefreshRejectedAsync(client, user.RefreshToken);
+    }
+
+    [Fact]
+    public async Task Rotated_token_does_not_expire_after_the_session_maximum()
+    {
+        var user = await factory.RegisterAndLoginAsync();
+        using var client = factory.CreateClient();
+        await SetFamilyAgeAsync(user.RefreshToken, days: 29);
+
+        var hash = HashOf(await RefreshOkAsync(client, user.RefreshToken));
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var next = await db.RefreshTokens.SingleAsync(t => t.TokenHash == hash, Ct);
+        Assert.Equal(next.FamilyCreatedAt.AddDays(30), next.ExpiresAt);
+    }
+
+    [Fact]
+    public async Task Refresh_after_the_session_maximum_returns_unauthorized()
+    {
+        var user = await factory.RegisterAndLoginAsync();
+        using var client = factory.CreateClient();
+        await SetFamilyAgeAsync(user.RefreshToken, days: 31);
+
+        await AssertRefreshRejectedAsync(client, user.RefreshToken);
+    }
+
+    [Fact]
+    public void Session_maximum_shorter_than_the_token_lifetime_is_invalid()
+    {
+        var options = new JwtOptions
+        {
+            SigningKey = new string('a', 43),
+            RefreshTokenDays = 7,
+            RefreshTokenMaxDays = 6,
+        };
+
+        var valid = Validator.TryValidateObject(
+            options, new ValidationContext(options), new List<ValidationResult>(), validateAllProperties: true);
+
+        Assert.False(valid);
     }
 }
